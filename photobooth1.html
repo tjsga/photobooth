@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📸 Photobooth</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,500;1,300&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="photobooth.css">
+  <script src="photobooth.js" defer></script>
+</head>
+
+<body>
+
+  <header>
+    <div class="logo">PHOTO<span>BOOTH</span></div>
+    <div style="display:flex; gap:15px; align-items:center;">
+      <div class="status-pill">
+        <div class="dot" id="statusDot"></div>
+        <span id="statusText">Connecting…</span>
+      </div>
+      <button class="admin-toggle-btn" id="adminBtn" onclick="toggleAdmin()">🔒 ADMIN</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Left: preview + capture -->
+    <div class="preview-panel">
+      <div class="preview-box" id="previewBox">
+        <div class="preview-placeholder" id="placeholder">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+          <p>Waiting for camera</p>
+        </div>
+        <video id="livePreview" autoplay playsinline style="display:none;width:100%;height:100%;object-fit:cover;"
+          alt="Live view"></video>
+        <canvas id="captureCanvas" style="display:none;"></canvas>
+        <div class="photo-text-overlay" id="photoTextOverlay"></div>
+        <div class="countdown-overlay" id="countdownOverlay">3</div>
+        <div class="flash-overlay" id="flashOverlay"></div>
+      </div>
+
+      <button class="capture-btn" id="captureBtn" onclick="startCapture()">
+        📸 &nbsp; TAKE PHOTO
+      </button>
+    </div>
+
+    <!-- Right: controls -->
+    <div class="right-panel">
+
+      <!-- Status / connection -->
+      <div class="panel-section">
+        <div class="section-label">Camera Settings</div>
+        <div class="settings-row">
+          <span>Camera mirror (flip)</span>
+          <button class="toggle on" id="flipToggle" onclick="toggleFlip(this)"></button>
+        </div>
+        <div class="settings-row">
+          <span>Auto-print after shot</span>
+          <button class="toggle" id="autoPrintToggle" onclick="toggleAutoprint(this)"></button>
+        </div>
+        <div class="settings-row">
+          <span>Live view refresh</span>
+          <button class="toggle on" id="liveViewToggle" onclick="toggleLiveView(this)"></button>
+        </div>
+      </div>
+
+      <!-- Countdown -->
+      <div class="panel-section">
+        <div class="section-label">Countdown Timer</div>
+        <div class="countdown-options">
+          <button class="option-btn" onclick="setCountdown(0, this)">Off</button>
+          <button class="option-btn" onclick="setCountdown(3, this)">3s</button>
+          <button class="option-btn active" onclick="setCountdown(5, this)">5s</button>
+          <button class="option-btn" onclick="setCountdown(10, this)">10s</button>
+        </div>
+      </div>
+
+      <!-- Admin Section -->
+      <div id="adminSettings" class="admin-only">
+        <!-- Text overlay -->
+        <div class="panel-section">
+          <div class="section-label">Photo Text Overlay</div>
+          <input class="text-input" id="overlayLine1" type="text" placeholder="Line 1 (e.g. event name)"
+            oninput="updateOverlayPreview()">
+          <input class="text-input" id="overlayLine2" type="text" placeholder="Line 2 (e.g. date / hashtag)"
+            oninput="updateOverlayPreview()">
+          
+          <div class="settings-row" style="margin-top:10px;">
+            <span>Font Size</span>
+            <input type="range" id="overlayFontSize" min="20" max="200" value="80" style="width:120px;" oninput="updateOverlayPreview()">
+          </div>
+          
+          <div class="settings-row">
+            <span>Font Family</span>
+            <select id="overlayFontFamily" class="text-input" style="width:150px;margin-bottom:0;padding:5px;" onchange="updateOverlayPreview()">
+              <option value="'Bebas Neue', sans-serif">Bebas Neue</option>
+              <option value="'DM Sans', sans-serif">DM Sans</option>
+              <option value="'Courier New', monospace">Courier New</option>
+              <option value="'Times New Roman', serif">Times New Roman</option>
+              <option value="Arial, sans-serif">Arial</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Strip Design -->
+        <div class="panel-section">
+          <div class="section-label">Strip Design</div>
+          <div class="settings-row">
+            <span>Strip Background</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="text" id="stripBgColorHex" class="text-input" value="#ffffff" style="margin:0;width:90px;font-family:monospace;" oninput="document.getElementById('stripBgColorPicker').value = this.value">
+              <input type="color" id="stripBgColorPicker" value="#ffffff" style="width:34px;height:34px;border:none;background:none;cursor:pointer;padding:0;" oninput="document.getElementById('stripBgColorHex').value = this.value">
+            </div>
+          </div>
+          <div class="settings-row">
+            <span>Print Layout</span>
+            <select id="printLayout" class="text-input" style="width:150px;margin-bottom:0;padding:5px;">
+              <option value="single">Single 2x6 Strip</option>
+              <option value="double" selected>Double 2x6 (4x6 Paper)</option>
+            </select>
+          </div>
+        </div>
+        <!-- Silent Printing Guide -->
+        <div class="panel-section">
+          <div class="section-label">Silent Printing Setup</div>
+          <p style="font-size:0.75rem; color:var(--mid); margin-bottom:10px;">
+            To print without the dialog, you must launch Chrome/Edge with the <code>--kiosk-printing</code> flag.
+          </p>
+          <button class="admin-toggle-btn" style="width:100%; padding:8px; font-size:0.7rem;" onclick="alert('1. Close all Chrome/Edge windows.\n2. Right-click your Chrome shortcut.\n3. In Target, add --kiosk-printing at the end.\n4. Set your DNP RX1 as the Default Printer.\n5. Launch Chrome using that shortcut.')">
+            📖 SETUP GUIDE
+          </button>
+        </div>
+      </div>
+
+      <!-- Print -->
+      <div class="panel-section">
+        <div class="section-label">Print</div>
+        <div class="print-count">
+          <button class="count-btn" onclick="changePrintCount(-1)">−</button>
+          <span class="count-display" id="printCountDisplay">1</span>
+          <button class="count-btn" onclick="changePrintCount(1)">+</button>
+          <span style="font-size:0.78rem;color:var(--mid);margin-left:4px;">copies</span>
+        </div>
+        <button class="print-btn" id="printBtn" onclick="printLastPhoto()" disabled>🖨 &nbsp;PRINT LAST PHOTO</button>
+      </div>
+
+      <!-- Gallery -->
+      <div class="panel-section">
+        <div class="section-label">Session Gallery</div>
+        <div class="gallery-strip" id="galleryStrip">
+          <p class="no-photos">No photos yet this session</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal for enlarged photo -->
+  <div class="modal" id="photoModal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <img id="modalImg" src="" alt="Photo">
+    <button class="print-btn" style="width:auto;padding:12px 32px" onclick="printModalPhoto()">🖨 &nbsp;PRINT THIS
+      PHOTO</button>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Printing Overlay -->
+  <div class="printing-overlay" id="printingOverlay">
+    <div class="printing-content">
+      <div class="printing-spinner"></div>
+      <h2>PRINTING IN PROGRESS</h2>
+      <p>Please wait while we prepare your photos...</p>
+    </div>
+  </div>
+
+</body>
+
+</html>
