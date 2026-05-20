@@ -7,16 +7,18 @@ let printCount = 1;
 let lastPhotoUrl = null;
 let modalPhotoUrl = null;
 let flipEnabled = true;
-let autoPrint = true;
+let autoPrint = false;
 let liveViewEnabled = true;
 let mediaStream = null;
-let isAdmin = false;
-const ADMIN_PASSWORD = "123"; // Default password
+let isAdmin = true; // Admin mode always enabled
 
 // ────────────────────────────────────────────
 // INIT
 // ────────────────────────────────────────────
 window.addEventListener('load', () => {
+    // Enable admin mode by default
+    document.body.classList.add('admin-mode');
+    document.getElementById('adminBtn').textContent = '🔓 ADMIN';
     updateOverlayPreview();
     initCamera();
 });
@@ -51,7 +53,7 @@ async function initCamera() {
         await startStream(selectedDeviceId);
 
         dot.className = 'dot connected';
-        text.textContent = dcc ? 'Canon (digiCamControl)' : (videoDevices[0]?.label || 'Camera connected');
+        text.textContent = 'Connected';
 
         // Populate camera selector if multiple devices
         if (videoDevices.length > 1) buildCameraSelector(videoDevices, selectedDeviceId);
@@ -192,19 +194,20 @@ async function startCapture() {
         fctx.fillStyle = bgColor;
         fctx.fillRect(0, 0, finalCanvas.width, finalCanvas.height);
 
-        const singleStripWidth = (layoutType === 'single') ? totalWidth : totalWidth / 2;
-        const photoXOffset = (singleStripWidth - photoWidth) / 2;
+        const stripWidth = (layoutType === 'single') ? totalWidth : totalWidth / 2;
+        const stripLeftX = 0;
+        const stripRightX = (layoutType === 'double') ? stripWidth : 0;
+        const photoXOffset = Math.round((stripWidth - photoWidth) / 2);
 
         for (let i = 0; i < frames.length; i++) {
             const img = await loadImage(frames[i]);
             const y = padding + (i * (photoHeight + padding));
 
-            // Draw left strip (always)
-            fctx.drawImage(img, photoXOffset, y, photoWidth, photoHeight);
+            // Center each photo stack in its 2x6 strip area
+            fctx.drawImage(img, stripLeftX + photoXOffset, y, photoWidth, photoHeight);
             
-            // Draw right strip only if double layout
             if (layoutType === 'double') {
-                fctx.drawImage(img, singleStripWidth + photoXOffset, y, photoWidth, photoHeight);
+                fctx.drawImage(img, stripRightX + photoXOffset, y, photoWidth, photoHeight);
             }
         }
 
@@ -244,8 +247,6 @@ async function startCapture() {
         const dataUrl = finalCanvas.toDataURL('image/jpeg', 0.95);
         addPhotoToSession(dataUrl);
         toast('Photo strip saved!', 'success');
-
-        if (autoPrint) printLastPhoto();
 
     } catch (err) {
         console.error('Capture failed:', err);
@@ -317,12 +318,11 @@ function addPhotoToSession(dataUrl) {
 // ────────────────────────────────────────────
 function printLastPhoto() {
     if (!lastPhotoUrl) return;
-    printPhoto(lastPhotoUrl, printCount);
-}
 
-function printModalPhoto() {
-    if (!modalPhotoUrl) return;
-    printPhoto(modalPhotoUrl, printCount);
+    const printBtn = document.getElementById('printBtn');
+    if (printBtn) printBtn.disabled = true;
+
+    printPhoto(lastPhotoUrl, printCount);
 }
 
 async function printPhoto(url, copies) {
@@ -441,8 +441,8 @@ function setCountdown(secs, btn) {
 }
 
 function changePrintCount(delta) {
-    printCount = Math.max(1, Math.min(10, printCount + delta));
-    document.getElementById('printCountDisplay').textContent = printCount;
+    printCount = Math.max(1, Math.min(4, printCount + delta));
+    document.getElementById('printCountDisplay').textContent = printCount * 2;
 }
 
 function updateOverlayPreview() {
@@ -489,18 +489,12 @@ function toggleLiveView(btn) {
 }
 
 function toggleAdmin() {
-    if (!isAdmin) {
-        const pass = prompt("Enter Admin Password:");
-        if (pass === ADMIN_PASSWORD) {
-            isAdmin = true;
-            document.body.classList.add('admin-mode');
-            document.getElementById('adminBtn').textContent = '🔓 ADMIN';
-            toast("Admin mode unlocked", "success");
-        } else if (pass !== null) {
-            toast("Incorrect password", "error");
-        }
+    isAdmin = !isAdmin;
+    if (isAdmin) {
+        document.body.classList.add('admin-mode');
+        document.getElementById('adminBtn').textContent = '🔓 ADMIN';
+        toast("Admin mode unlocked", "success");
     } else {
-        isAdmin = false;
         document.body.classList.remove('admin-mode');
         document.getElementById('adminBtn').textContent = '🔒 ADMIN';
         toast("Admin mode locked", "info");
@@ -528,11 +522,6 @@ function toast(msg, type = '') {
     setTimeout(() => el.className = 'toast ' + type, 3000);
 }
 
-// Keyboard shortcut: Space = capture
 document.addEventListener('keydown', e => {
-    if (e.code === 'Space' && !isShooting) {
-        e.preventDefault();
-        startCapture();
-    }
     if (e.code === 'Escape') closeModal();
 });

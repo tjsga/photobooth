@@ -7,6 +7,13 @@ $printerName = "DS-RX1"
 # Required for background drawing APIs
 Add-Type -AssemblyName System.Drawing
 
+function Set-ZeroMargins {
+    param([System.Drawing.Printing.PrintDocument]$PrintDocument)
+
+    $PrintDocument.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0, 0, 0, 0)
+    $PrintDocument.OriginAtMargins = $false
+}
+
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$port/")
 
@@ -65,30 +72,8 @@ while ($listener.IsListening) {
                     throw "Printer '$printerName' not found or invalid. Please check the name in the script."
                 }
 
-                # Force zero margins
-                $printDoc.DefaultPageSettings.Margins = New-Object System.Drawing.Printing.Margins(0,0,0,0)
-                $printDoc.OriginAtMargins = $false
+                Set-ZeroMargins -PrintDocument $printDoc
                 $printDoc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
-
-                # --- NEW: Automatic Paper Size Selection ---
-                $imgAspect = $image.Width / $image.Height
-                $matches = @()
-                
-                foreach ($ps in $printDoc.PrinterSettings.PaperSizes) {
-                    $psAspect = $ps.Width / $ps.Height
-                    if ([Math]::Abs($psAspect - $imgAspect) -lt 0.05) {
-                        $matches += $ps
-                    }
-                }
-                
-                if ($matches.Count -gt 0) {
-                    $targetPaperSize = $matches[0]
-                    Write-Host "PaperSize selected: $($targetPaperSize.PaperName) ($($targetPaperSize.Width)x$($targetPaperSize.Height))" -ForegroundColor Cyan
-                    $printDoc.DefaultPageSettings.PaperSize = $targetPaperSize
-                } else {
-                    Write-Host "WARNING: No matching PaperSize found for aspect ratio $($imgAspect). Using printer default." -ForegroundColor Yellow
-                }
-                # -------------------------------------------
 
                 # Debug: Save received image to local folder to verify what we're printing
                 $debugDir = Join-Path $PSScriptRoot "debug_prints"
@@ -101,27 +86,15 @@ while ($listener.IsListening) {
                 $printDoc.add_PrintPage({
                         param($s, $e)
                         
-                        # Explicitly set units to avoid DPI/Resolution confusion
-                        $e.Graphics.PageUnit = [System.Drawing.GraphicsUnit]::Display # 1/100 inch
-                        
-                        # Use PageBounds as the destination
+                        # Draw the image across the full page bounds so it fills the paper edges
                         $destRect = $e.PageBounds
-                    
-                        # Handle rotation if necessary
-                        $imageIsLandscape = $image.Width -gt $image.Height
-                        $paperIsLandscape = $destRect.Width -gt $destRect.Height
                         
-                        if ($imageIsLandscape -ne $paperIsLandscape) {
-                            $image.RotateFlip([System.Drawing.RotateFlipType]::Rotate90FlipNone)
-                        }
-                    
-                        # High Quality Settings
+                        # Maintain the image orientation and let the printer use its defaults
                         $e.Graphics.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
                         $e.Graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
                         $e.Graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
                         $e.Graphics.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
                         
-                        # Draw image to fill the entire page
                         $e.Graphics.DrawImage($image, $destRect)
                         $e.HasMorePages = $false
                     })
@@ -130,7 +103,7 @@ while ($listener.IsListening) {
                 $printDoc.Print()
                 
                 # Clean up
-                $image.Dispose()
+                $image.Dispose()        
                 $ms.Dispose()
                 $printDoc.Dispose()
 
