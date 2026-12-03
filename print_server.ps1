@@ -16,6 +16,7 @@ function Set-ZeroMargins {
 
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$port/")
+# $listener.Prefixes.Add("http://[::1]:$port/")
 
 try {
     $listener.Start()
@@ -71,6 +72,9 @@ while ($listener.IsListening) {
                 if (-not $printDoc.PrinterSettings.IsValid) {
                     throw "Printer '$printerName' not found or invalid. Please check the name in the script."
                 }
+
+                # $divSize = $printDoc.PrinterSettings.PaperSizes | Where-Object { $_.PaperName -eq "PR (2x6) x 2" }
+                # if ($divSize) { $printDoc.DefaultPageSettings.PaperSize = $divSize }
 
                 Set-ZeroMargins -PrintDocument $printDoc
                 $printDoc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
@@ -129,4 +133,21 @@ while ($listener.IsListening) {
     }
     
     $response.Close()
+#  $url = "http://localhost:3000/print"
+
+# try {
+#     # -Method Head only checks the headers, making the request incredibly fast
+#     $response = Invoke-WebRequest -Uri $url -Method Head -TimeoutSec 5 -ErrorAction Stop
+#     
+#     if ($response.StatusCode -eq 200) {
+#         Write-Host " Success: $url is ACTIVE and returning 200 OK." -ForegroundColor Green
+#     } else {
+#         Write-Host " Warning: Server responded, but with Status Code: $($response.StatusCode)" -ForegroundColor Yellow
+#     }
+# } 
+# catch {
+#     # Captures if the server is completely offline or if the route returns a 404/500 error
+#     Write-Host " Inactive: Could not reach $url" -ForegroundColor Red
+#     Write-Host "Details: $($_.Exception.Message)" -ForegroundColor DarkRed
+# }
 }
